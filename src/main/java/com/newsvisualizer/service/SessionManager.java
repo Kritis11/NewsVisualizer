@@ -35,7 +35,7 @@ public class SessionManager {
     public void startSession(User user) {
         this.currentUser = user;
         this.sessionStartTime = LocalDateTime.now();
-        logger.info("Session started for user: {}", user.getUsername());
+        logger.info("User session started");
         
         // Notify listeners
         for (SessionListener listener : listeners) {
@@ -55,7 +55,7 @@ public class SessionManager {
             User user = currentUser;
             this.currentUser = null;
             this.sessionStartTime = null;
-            logger.info("Session ended for user: {}", user.getUsername());
+            logger.info("User session ended");
             
             // Notify listeners
             for (SessionListener listener : listeners) {

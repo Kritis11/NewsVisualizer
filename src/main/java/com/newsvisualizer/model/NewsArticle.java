@@ -2,7 +2,11 @@ package com.newsvisualizer.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Objects;
 
 /**
@@ -83,13 +87,33 @@ public class NewsArticle {
     
     @JsonProperty("publishedAt")
     public void setPublishedAt(String publishedAt) {
-        if (publishedAt != null && !publishedAt.isEmpty()) {
-            try {
-                this.publishedAt = LocalDateTime.parse(publishedAt, 
-                    DateTimeFormatter.ISO_DATE_TIME);
-            } catch (Exception e) {
-                this.publishedAt = LocalDateTime.now();
-            }
+        this.publishedAt = null;
+        if (publishedAt == null || publishedAt.isBlank()) {
+            return;
+        }
+
+        try {
+            this.publishedAt = OffsetDateTime.parse(publishedAt, DateTimeFormatter.ISO_DATE_TIME)
+                .atZoneSameInstant(ZoneId.systemDefault())
+                .toLocalDateTime();
+            return;
+        } catch (DateTimeParseException ignored) {
+            // Try local ISO and then the standard RSS date format.
+        }
+
+        try {
+            this.publishedAt = LocalDateTime.parse(publishedAt, DateTimeFormatter.ISO_DATE_TIME);
+            return;
+        } catch (DateTimeParseException ignored) {
+            // RSS feeds commonly use RFC 1123 dates.
+        }
+
+        try {
+            this.publishedAt = ZonedDateTime.parse(publishedAt, DateTimeFormatter.RFC_1123_DATE_TIME)
+                .withZoneSameInstant(ZoneId.systemDefault())
+                .toLocalDateTime();
+        } catch (DateTimeParseException ignored) {
+            this.publishedAt = null;
         }
     }
     

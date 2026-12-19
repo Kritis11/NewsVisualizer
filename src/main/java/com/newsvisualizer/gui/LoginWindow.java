@@ -805,7 +805,7 @@ public class LoginWindow extends JDialog {
             JOptionPane.INFORMATION_MESSAGE);
         
         // You could add actual user creation logic here
-        logger.info("Signup successful for user: " + email);
+        logger.info("Signup completed");
     }
     
     private JPanel createLoginPanel() {
@@ -1711,8 +1711,7 @@ public class LoginWindow extends JDialog {
         if (firstName.isEmpty()) firstName = null;
         if (lastName.isEmpty()) lastName = null;
         
-        logger.info("Signup form data - Username: {}, Email: {}, FirstName: {}, LastName: {}", 
-                   username, email, firstName, lastName);
+        logger.info("Signup form submitted");
         
         // Basic client-side validation
         if (username.isEmpty() || email.isEmpty() || password.isEmpty()) {
@@ -1756,7 +1755,7 @@ public class LoginWindow extends JDialog {
         showSignupProgress(true);
         showSignupStatus("🎆 Creating your account...", true);
         
-        logger.info("About to start registration for user: {}", username);
+        logger.info("Starting account registration");
         
         // Make variables effectively final for use in inner class
         final String finalUsername = username;

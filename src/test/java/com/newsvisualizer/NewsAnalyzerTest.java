@@ -56,6 +56,23 @@ public class NewsAnalyzerTest {
         assertEquals("😀 Positive", positiveArticle.getSentimentText());
         assertEquals("😞 Negative", negativeArticle.getSentimentText());
     }
+
+    @Test
+    public void testSentimentAnalysisAccountsForNegation() {
+        NewsArticle notGood = new NewsArticle(
+            "Not good", "", "", "http://test.com/not-good", null, LocalDateTime.now(),
+            new Source("test", "Test Source"), "Test Author"
+        );
+        NewsArticle notBad = new NewsArticle(
+            "Not bad", "", "", "http://test.com/not-bad", null, LocalDateTime.now(),
+            new Source("test", "Test Source"), "Test Author"
+        );
+
+        NewsAnalyzer.analyzeSentiment(Arrays.asList(notGood, notBad));
+
+        assertTrue(notGood.getSentimentScore() < 0);
+        assertTrue(notBad.getSentimentScore() > 0);
+    }
     
     @Test
     public void testKeywordExtraction() {
