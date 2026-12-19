@@ -87,6 +87,8 @@ public class UKRssService {
                 currentFeed++;
             }
         }
+
+        allArticles = NewsCategoryFilter.filterArticles(allArticles, category);
         
         // Sort by published date (most recent first)
         allArticles.sort((a, b) -> {
@@ -184,13 +186,11 @@ public class UKRssService {
             article.setUrl(entry.getLink() != null ? entry.getLink() : "");
             
             // Published date
-            LocalDateTime publishedAt;
+            LocalDateTime publishedAt = null;
             if (entry.getPublishedDate() != null) {
                 publishedAt = entry.getPublishedDate().toInstant()
                         .atZone(ZoneId.systemDefault())
                         .toLocalDateTime();
-            } else {
-                publishedAt = LocalDateTime.now();
             }
             article.setPublishedAt(publishedAt);
             

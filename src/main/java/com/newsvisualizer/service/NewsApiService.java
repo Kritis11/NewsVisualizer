@@ -33,7 +33,7 @@ public class NewsApiService {
     private static final String EVERYTHING_ENDPOINT = BASE_URL + "/everything";
     private static final String TOP_HEADLINES_ENDPOINT = BASE_URL + "/top-headlines";
     private static final String SOURCES_ENDPOINT = BASE_URL + "/sources";
-    
+
     // Primary API key for NewsAPI.org
     private static final String API_KEY = "47bd89a29d8e4accacf955078e8abceb";
     
@@ -124,7 +124,8 @@ public class NewsApiService {
         
         // Try general search with country-specific keywords
         if (country != null) {
-            NewsResponse countryNews = tryFetchWithKeywords(getCountryKeywords(country), country);
+            NewsResponse countryNews = NewsCategoryFilter.filterResponseByCategory(
+                tryFetchWithKeywords(getCountryKeywords(country), country), category);
             if (countryNews != null && countryNews.getArticles() != null) {
                 if (countryNews.getArticles().size() > maxArticles) {
                     bestResponse = countryNews;
@@ -135,7 +136,8 @@ public class NewsApiService {
         
         // Try category-specific search
         if (category != null && !category.equals("general")) {
-            NewsResponse categoryNews = tryFetchWithKeywords(category, null);
+            NewsResponse categoryNews = NewsCategoryFilter.filterResponseByCategory(
+                tryFetchWithKeywords(category, null), category);
             if (categoryNews != null && categoryNews.getArticles() != null) {
                 if (categoryNews.getArticles().size() > maxArticles) {
                     bestResponse = categoryNews;
@@ -146,7 +148,8 @@ public class NewsApiService {
         
         // If still no good results, try RSS feeds as fallback
         if (bestResponse == null || maxArticles < 5) {
-            NewsResponse rssNews = fetchFromRssFeeds(country);
+            NewsResponse rssNews = NewsCategoryFilter.filterResponseByCategory(
+                fetchFromRssFeeds(country), category);
             if (rssNews != null && rssNews.getArticles() != null) {
                 if (rssNews.getArticles().size() > maxArticles) {
                     bestResponse = rssNews;
@@ -157,7 +160,7 @@ public class NewsApiService {
         
         return bestResponse;
     }
-    
+
     private NewsResponse tryFetchTopHeadlines(String country, String category) {
         try {
             Map<String, String> params = new HashMap<>();
@@ -1058,19 +1061,7 @@ public class NewsApiService {
                     source.setName(getSourceNameFromUrl(feedUrl));
                     article.setSource(source);
                     
-                    // Try to parse publication date (basic parsing)
-                    try {
-                        if (pubDate != null) {
-                            article.setPublishedAt(pubDate);
-                        } else {
-                            // Use current time as fallback
-                            article.setPublishedAt(java.time.LocalDateTime.now()
-                                .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME) + "Z");
-                        }
-                    } catch (Exception e) {
-                        article.setPublishedAt(java.time.LocalDateTime.now()
-                            .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME) + "Z");
-                    }
+                    article.setPublishedAt(pubDate);
                     
                     articles.add(article);
                     count++;

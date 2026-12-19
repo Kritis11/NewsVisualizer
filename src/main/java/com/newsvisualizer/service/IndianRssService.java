@@ -93,8 +93,10 @@ public class IndianRssService {
                 currentFeed++;
             }
         }
+
+        allArticles = NewsCategoryFilter.filterArticles(allArticles, category);
         
-        // Simple sorting by title (to avoid date parsing issues for now)
+        // Sort by title.
         allArticles.sort((a, b) -> {
             if (a.getTitle() == null) return 1;
             if (b.getTitle() == null) return -1;
@@ -188,13 +190,11 @@ public class IndianRssService {
             article.setUrl(entry.getLink() != null ? entry.getLink() : "");
             
             // Published date
-            LocalDateTime publishedAt;
+            LocalDateTime publishedAt = null;
             if (entry.getPublishedDate() != null) {
                 publishedAt = entry.getPublishedDate().toInstant()
                         .atZone(ZoneId.systemDefault())
                         .toLocalDateTime();
-            } else {
-                publishedAt = LocalDateTime.now();
             }
             article.setPublishedAt(publishedAt);
             

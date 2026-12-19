@@ -58,7 +58,7 @@ public class AuthenticationService {
             User user = new User(username, email, passwordHash, firstName, lastName);
             user = databaseService.createUser(user);
             
-            logger.info("User registered successfully: {}", username);
+            logger.info("User registered successfully");
             return AuthenticationResult.success(user, "Registration successful");
             
         } catch (SQLException e) {
@@ -105,7 +105,7 @@ public class AuthenticationService {
             databaseService.updateLastLogin(user.getId());
             user.setLastLoginAt(LocalDateTime.now());
             
-            logger.info("User logged in successfully: {}", username);
+            logger.info("User logged in successfully");
             return AuthenticationResult.success(user, "Login successful");
             
         } catch (SQLException e) {

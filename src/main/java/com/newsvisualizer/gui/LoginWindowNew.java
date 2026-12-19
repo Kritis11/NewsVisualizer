@@ -18,7 +18,7 @@ public class LoginWindowNew extends JFrame {
     private final SessionManager sessionManager;
     
     // UI Components
-    private JTextField nameField;
+    private JTextField usernameField;
     private JTextField emailField;
     private JPasswordField passwordField;
     private JTextField loginEmailField;
@@ -513,9 +513,10 @@ public class LoginWindowNew extends JFrame {
         
         rightPanel.add(Box.createVerticalStrut(40));
         
-        // Name field
-        nameField = createTextField("Name");
-        rightPanel.add(nameField);
+        // Username field
+        usernameField = createTextField("Username");
+        usernameField.setToolTipText("Use 3-20 letters, numbers, or underscores");
+        rightPanel.add(usernameField);
         rightPanel.add(Box.createVerticalStrut(20));
         
         // Email field
@@ -705,11 +706,11 @@ public class LoginWindowNew extends JFrame {
     }
     
     private void performSignUp() {
-        String name = getFieldValue(nameField, "Name");
+        String username = getFieldValue(usernameField, "Username");
         String email = getFieldValue(emailField, "Email");
         String password = getFieldValue(passwordField, "Password");
         
-        if (name.isEmpty() || email.isEmpty() || password.isEmpty()) {
+        if (username.isEmpty() || email.isEmpty() || password.isEmpty()) {
             showError("Please fill in all fields");
             return;
         }
@@ -726,7 +727,7 @@ public class LoginWindowNew extends JFrame {
         
         try {
             // Create user account using register method
-            var result = authService.register(name, email, password, password, name, "");
+            var result = authService.register(username, email, password, password, username, "");
             
             if (result.isSuccess()) {
                 showSuccess("Account created successfully!");

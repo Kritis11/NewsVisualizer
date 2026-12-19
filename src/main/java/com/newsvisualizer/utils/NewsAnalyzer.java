@@ -59,6 +59,10 @@ public class NewsAnalyzer {
         "reject", "denial", "refuse", "oppose", "against", "protest", "criticize", "condemn",
         "dispute", "disagree", "controversy", "controversial", "boycott", "ban", "forbid"
     ));
+
+    private static final Set<String> NEGATION_WORDS = Set.of(
+        "not", "no", "never", "neither", "nor", "without", "hardly", "scarcely", "barely"
+    );
     
     /**
      * Perform basic sentiment analysis on news articles
@@ -74,16 +78,33 @@ public class NewsAnalyzer {
      * Calculate sentiment score for a single article
      */
     private static double calculateSentiment(NewsArticle article) {
-        String text = combineTextContent(article).toLowerCase();
+        String text = combineTextContent(article).toLowerCase(Locale.ROOT).replaceAll("n't\\b", " not");
         String[] words = text.split("\\W+");
         
         int positiveCount = 0;
         int negativeCount = 0;
+        int negationWindow = 0;
         
         for (String word : words) {
+            if (NEGATION_WORDS.contains(word)) {
+                negationWindow = 3;
+                continue;
+            }
+
+            int polarity = 0;
             if (POSITIVE_WORDS.contains(word)) {
-                positiveCount++;
+                polarity = 1;
             } else if (NEGATIVE_WORDS.contains(word)) {
+                polarity = -1;
+            }
+
+            if (negationWindow > 0) {
+                polarity *= -1;
+                negationWindow--;
+            }
+            if (polarity > 0) {
+                positiveCount++;
+            } else if (polarity < 0) {
                 negativeCount++;
             }
         }

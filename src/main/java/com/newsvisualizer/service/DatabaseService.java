@@ -8,6 +8,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import javax.sql.DataSource;
 
@@ -30,6 +31,11 @@ public class DatabaseService {
     
     private DatabaseService() {
         initializeDatabase();
+        createTables();
+    }
+
+    DatabaseService(DataSource dataSource) {
+        this.dataSource = Objects.requireNonNull(dataSource);
         createTables();
     }
     
@@ -129,7 +135,7 @@ public class DatabaseService {
                 try (ResultSet rs = stmt.getGeneratedKeys()) {
                     if (rs.next()) {
                         user.setId(rs.getLong(1));
-                        logger.info("User created successfully: {}", user.getUsername());
+                        logger.info("User created successfully");
                         return user;
                     }
                 }
@@ -250,6 +256,19 @@ public class DatabaseService {
             }
             
             throw new SQLException("Failed to save search history");
+        }
+    }
+
+    public boolean updateSearchHistoryAnalysisResults(Long historyId, Long userId, String analysisResults)
+            throws SQLException {
+        String sql = "UPDATE search_history SET analysis_results = ? WHERE id = ? AND user_id = ?";
+
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, analysisResults);
+            stmt.setLong(2, historyId);
+            stmt.setLong(3, userId);
+            return stmt.executeUpdate() > 0;
         }
     }
     

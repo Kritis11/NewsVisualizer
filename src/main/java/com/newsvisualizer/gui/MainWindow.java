@@ -1,5 +1,7 @@
 package com.newsvisualizer.gui;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newsvisualizer.model.NewsArticle;
 import com.newsvisualizer.model.NewsResponse;
 import com.newsvisualizer.model.SearchHistory;
@@ -14,6 +16,8 @@ import com.newsvisualizer.gui.NewsAppPanel;
 import com.newsvisualizer.gui.TranslationPanel;
 import com.newsvisualizer.gui.theme.ModernTheme;
 import com.newsvisualizer.gui.components.ModernUIComponents;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -23,6 +27,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,10 +35,13 @@ import java.util.Map;
  * Main window for the News Visualizer application
  */
 public class MainWindow extends JFrame {
+    private static final Logger logger = LoggerFactory.getLogger(MainWindow.class);
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private NewsApiService newsService;
     private SessionManager sessionManager;
     private DatabaseService databaseService;
     private List<NewsArticle> currentArticles;
+    private SearchHistory lastSearchHistory;
     
     // GUI Components
     private ModernUIComponents.ModernComboBox countryCombo;
@@ -537,7 +545,7 @@ public class MainWindow extends JFrame {
             analyzeButton.setEnabled(true);
             
             // Save search history if user is logged in
-            saveSearchHistory(response);
+            lastSearchHistory = saveSearchHistory(response);
             
             // Check data source type
             String countrySelection = (String) countryCombo.getSelectedItem();
@@ -591,7 +599,7 @@ public class MainWindow extends JFrame {
         }
     }
     
-    private void saveSearchHistory(NewsResponse response) {
+    private SearchHistory saveSearchHistory(NewsResponse response) {
         if (sessionManager.isLoggedIn()) {
             try {
                 User currentUser = sessionManager.getCurrentUser();
@@ -620,12 +628,39 @@ public class MainWindow extends JFrame {
                     response.getArticles().size()
                 );
                 
-                databaseService.saveSearchHistory(searchHistory);
+                return databaseService.saveSearchHistory(searchHistory);
                 
             } catch (SQLException e) {
-                // Log error but don't interrupt user flow
-                System.err.println("Failed to save search history: " + e.getMessage());
+                logger.error("Failed to save search history", e);
             }
+        }
+        return null;
+    }
+
+    private boolean persistAnalysisResults(List<NewsArticle> articles, SearchHistory history) {
+        if (history == null || history.getId() == null || history.getUserId() == null) {
+            return !sessionManager.isLoggedIn();
+        }
+
+        Map<String, Object> analysisResults = new LinkedHashMap<>();
+        analysisResults.put("sentimentDistribution", NewsAnalyzer.getSentimentDistribution(articles));
+        analysisResults.put("sourceDistribution", NewsAnalyzer.getSourceDistribution(articles));
+        analysisResults.put("keywords", NewsAnalyzer.extractKeywords(articles, 20));
+
+        try {
+            String serializedResults = objectMapper.writeValueAsString(analysisResults);
+            boolean updated = databaseService.updateSearchHistoryAnalysisResults(
+                history.getId(), history.getUserId(), serializedResults);
+            if (updated) {
+                history.setAnalysisResults(serializedResults);
+                return true;
+            } else {
+                logger.warn("No search history row updated with analysis results");
+                return false;
+            }
+        } catch (JsonProcessingException | SQLException e) {
+            logger.error("Failed to persist search analytics", e);
+            return false;
         }
     }
     
@@ -648,33 +683,36 @@ public class MainWindow extends JFrame {
             showError("No articles to analyze. Please fetch news first.");
             return;
         }
+
+        List<NewsArticle> articlesToAnalyze = currentArticles;
+        SearchHistory historyToUpdate = lastSearchHistory;
+        analyzeButton.setEnabled(false);
+        searchButton.setEnabled(false);
+        progressBar.setIndeterminate(true);
+        progressBar.setString("Analyzing data...");
+        statusLabel.setText("Analyzing news data and generating visualizations...");
         
-        SwingWorker<Void, Void> worker = new SwingWorker<Void, Void>() {
+        SwingWorker<Boolean, Void> worker = new SwingWorker<Boolean, Void>() {
             @Override
-            protected Void doInBackground() throws Exception {
-                SwingUtilities.invokeLater(() -> {
-                    analyzeButton.setEnabled(false);
-                    progressBar.setIndeterminate(true);
-                    progressBar.setString("Analyzing data...");
-                    statusLabel.setText("Analyzing news data and generating visualizations...");
-                });
-                
-                // Perform sentiment analysis
-                NewsAnalyzer.analyzeSentiment(currentArticles);
-                
-                return null;
+            protected Boolean doInBackground() {
+                NewsAnalyzer.analyzeSentiment(articlesToAnalyze);
+                return persistAnalysisResults(articlesToAnalyze, historyToUpdate);
             }
             
             @Override
             protected void done() {
                 try {
+                    boolean historySaved = get();
                     generateVisualizations();
                     updateArticlesTable(); // Refresh table with sentiment data
-                    analyzeButton.setEnabled(true);
-                    statusLabel.setText("Analysis complete. View results in the different tabs.");
+                    statusLabel.setText(historySaved
+                        ? "Analysis complete. View results in the different tabs."
+                        : "Analysis complete, but analytics could not be saved to search history.");
                 } catch (Exception e) {
                     showError("Error analyzing data: " + e.getMessage());
                 } finally {
+                    searchButton.setEnabled(true);
+                    analyzeButton.setEnabled(currentArticles != null && !currentArticles.isEmpty());
                     progressBar.setIndeterminate(false);
                     progressBar.setValue(0);
                     progressBar.setString("Ready");
